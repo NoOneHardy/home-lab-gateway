@@ -1,0 +1,2 @@
+# one worktree per implementation, see docs/agents/workflow.md
+.claude/worktrees/
