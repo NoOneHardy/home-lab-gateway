@@ -76,3 +76,7 @@ With one physical server:
 - Is the Pi's TLS and proxy throughput sufficient?
 
 **Untested assumption:** the Pi and both servers are on the same network.
+
+## 📄 License
+
+Home Lab Gateway is free software under the [GNU General Public License v3.0](LICENSE).
