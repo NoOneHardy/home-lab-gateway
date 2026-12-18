@@ -19,8 +19,8 @@ Home lab servers that run around the clock make noise and use power even when no
 
 ## ⚙️ How it works
 
-1. A request arrives at the Pi, which terminates HTTPS and filters suspicious traffic.
-2. The Pi looks up the service and its assigned server in the routing configuration.
+1. A request arrives at the Pi, which will later also terminate HTTPS and filter suspicious traffic.
+2. The Pi looks up the service by hostname and finds its assigned server in the configuration.
 3. If the server is off, the Pi wakes it and polls the service until it is actually ready.
 4. The Pi proxies the traffic to the service.
 5. After a period of inactivity, the Pi shuts the server down gracefully.
@@ -32,13 +32,14 @@ Servers are managed independently, so one can run while another stays off.
 | Client | Behaviour |
 | --- | --- |
 | Browser | Animated status page that opens the service once it is ready, with an error and retry option on failure |
-| API | Configurable per service: wait for a bounded time, or answer `503` with `Retry-After` |
+| API | Configurable per service: wait for a bounded time, or answer `503` with `Retry-After` (the proof of concept always answers `503`) |
 
 ### When a server shuts down
 
 A server shuts down after its idle timeout (30 minutes by default, configurable per server), but only if it has:
 
 - no active requests or connections
+- nobody logged in over SSH
 - no running jobs dispatched by the Pi
 - no services marked as permanently available
 
@@ -54,28 +55,29 @@ Background tasks running inside a service are not detected at first. Services th
 
 **Deferred:** multiple servers per service, failover, load balancing, and an asynchronous job queue for API requests.
 
-**Proposed stack:** Raspberry Pi 5, Nginx and a custom wake/power-management service. WireGuard on the Pi is a candidate for private, non-web access.
+**Stack:** a Raspberry Pi 5 running the gateway, a Go service in Docker Compose that forwards traffic itself ([ADR 0001](docs/adr/0001-gateway-proxies-traffic-itself.md)). Nginx can be placed in front of it later, for example for TLS. Servers are put to sleep over SSH with a key restricted to a single script ([ADR 0002](docs/adr/0002-sleep-through-restricted-ssh-key.md)). WireGuard on the Pi is a candidate for private, non-web access.
+
+The terms used here are defined in the [glossary](GLOSSARY.md).
 
 ## 🚀 First step: proof of concept
 
-With one physical server:
+With one physical server running Alexandria, on the LAN over plain HTTP:
 
-- [ ] Verify that the hardware can be woken from the powered-off state
-- [ ] Wake it on an HTTP request
-- [ ] Wait until the application is ready
+- [ ] Find out which sleep and wake methods the servers support (suspend, power-off, Wake-on-LAN, IPMI)
+- [ ] Wake the server on an HTTP request, showing browsers a status page and answering other clients with `503`
+- [ ] Wait until the service is ready
 - [ ] Proxy requests to it
-- [ ] Shut it down gracefully after inactivity
+- [ ] Put it to sleep after inactivity, unless someone is logged in over SSH
+- [ ] Measure the throughput through the gateway on the Pi
 
 ## ❓ Open questions
 
-- Do both servers support Wake-on-LAN from the powered-off state, or IPMI?
-- How are SSH connections and timeouts handled while a server boots?
+- Do both servers support Wake-on-LAN from suspend or the powered-off state, or IPMI?
 - Can SFTP replace FTP, or are FTP data connections needed?
 - Which other protocols, routing rules and security requirements are needed?
-- How does Nginx integrate with the wake service?
 - Is the Pi's TLS and proxy throughput sufficient?
 
-**Untested assumption:** the Pi and both servers are on the same network.
+SSH goes directly to a server and does not wake it: open a service first, then connect. The Pi and both servers are on the same network, the LAN for the proof of concept and a DMZ later.
 
 ## 📄 License
 
